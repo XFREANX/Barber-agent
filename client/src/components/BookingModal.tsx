@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import type { BookingInitialData, BookingFormData, Barber } from '../types/index';
-import { fetchBarbers, createAppointment } from '../services/api';
+import type { BookingInitialData, BookingFormData, Barber, Service } from '../types/index';
+import { fetchBarbers, fetchServices, createAppointment } from '../services/api';
+import { useAuth } from '../context/AuthContext';
 import { formatDate, getTodayISO, formatPrice } from '../utils/formatters';
 import CalendarPicker from './CalendarPicker';
 import TimeSlotPicker from './TimeSlotPicker';
@@ -39,7 +40,9 @@ interface BookingModalProps {
 const BookingModal: React.FC<BookingModalProps> = ({ isOpen, onClose, initialData }) => {
   const [step, setStep] = useState<Step>(1);
   const [formData, setFormData] = useState<BookingFormData>(EMPTY_FORM);
+  const { user } = useAuth();
   const [barbers, setBarbers] = useState<Barber[]>([]);
+  const [services, setServices] = useState<Service[]>([]);
   const [loadingBarbers, setLoadingBarbers] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -54,7 +57,7 @@ const BookingModal: React.FC<BookingModalProps> = ({ isOpen, onClose, initialDat
 
   useEffect(() => {
     if (isOpen) {
-      setFormData({ ...EMPTY_FORM, service: initialData?.serviceId ?? '', barber: initialData?.barberId ?? '' });
+      setFormData({ ...EMPTY_FORM, name: user?.name ?? '', email: user?.email ?? '', phone: user?.phone ?? '', service: initialData?.serviceId ?? '', barber: initialData?.barberId ?? '' });
       setSubmitError(null);
       setSuccess(false);
       setStep(1);
@@ -63,7 +66,7 @@ const BookingModal: React.FC<BookingModalProps> = ({ isOpen, onClose, initialDat
       setCardCVC('');
       setCardError(null);
     }
-  }, [isOpen, initialData]);
+  }, [isOpen, initialData, user]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -71,9 +74,14 @@ const BookingModal: React.FC<BookingModalProps> = ({ isOpen, onClose, initialDat
     const load = async () => {
       setLoadingBarbers(true);
       try {
-        const data = await fetchBarbers();
-        if (!cancelled) setBarbers(data);
-      } catch { /* fallback in fetchBarbers */ }
+        const [barberData, serviceData] = await Promise.all([fetchBarbers(), fetchServices()]);
+        if (!cancelled) {
+          setBarbers(barberData);
+          setServices(serviceData);
+        }
+      } catch (err) {
+        if (!cancelled) setSubmitError(err instanceof Error ? err.message : 'No se pudieron cargar los datos.');
+      }
       finally { if (!cancelled) setLoadingBarbers(false); }
     };
     load();
@@ -100,6 +108,7 @@ const BookingModal: React.FC<BookingModalProps> = ({ isOpen, onClose, initialDat
     if (formData.name.length > 100) return 'El nombre no puede exceder 100 caracteres.';
     if (!formData.email || !EMAIL_REGEX.test(formData.email)) return 'Por favor ingresa un email válido.';
     if (!formData.phone || !PHONE_REGEX.test(formData.phone)) return 'Por favor ingresa un teléfono válido.';
+    if (!formData.service) return 'Por favor selecciona un servicio.';
     if (!formData.barber) return 'Por favor selecciona un barbero.';
     return null;
   };
@@ -173,7 +182,9 @@ const BookingModal: React.FC<BookingModalProps> = ({ isOpen, onClose, initialDat
 
   const today = getTodayISO();
   const selectedBarber = barbers.find(b => b._id === formData.barber);
-  const serviceName = initialData?.serviceName ?? 'Servicio seleccionado';
+  const selectedService = services.find(s => s._id === formData.service);
+  const serviceName = selectedService?.name ?? initialData?.serviceName ?? 'Servicio seleccionado';
+  const totalPrice = selectedService?.price ?? initialData?.price ?? 0;
 
   // ── Success screen
   if (success) {
@@ -254,7 +265,10 @@ const BookingModal: React.FC<BookingModalProps> = ({ isOpen, onClose, initialDat
               <div className="form-row">
                 <div className="form-group">
                   <label htmlFor="booking-service">Servicio</label>
-                  <input id="booking-service" type="text" value={serviceName} readOnly className="readonly-input" />
+                  <select id="booking-service" value={formData.service} onChange={e => updateField('service', e.target.value)} required disabled={loadingBarbers}>
+                    <option value="">{loadingBarbers ? 'Cargando...' : 'Selecciona un servicio'}</option>
+                    {services.map(sv => <option key={sv._id} value={sv._id}>{sv.name} — {formatPrice(sv.price)}</option>)}
+                  </select>
                 </div>
                 <div className="form-group">
                   <label htmlFor="booking-barber">Barbero</label>
@@ -313,7 +327,7 @@ const BookingModal: React.FC<BookingModalProps> = ({ isOpen, onClose, initialDat
                 {selectedBarber && <div className="summary-row"><span>Barbero</span><strong>{selectedBarber.name}</strong></div>}
                 <div className="summary-row"><span>Fecha</span><strong>{formatDate(formData.date)}</strong></div>
                 <div className="summary-row"><span>Hora</span><strong>{formData.time}</strong></div>
-                <div className="summary-row total"><span>Total</span><strong className="total-price">{formatPrice(initialData?.price ?? 25)}</strong></div>
+                <div className="summary-row total"><span>Total</span><strong className="total-price">{formatPrice(totalPrice)}</strong></div>
               </div>
             </div>
 

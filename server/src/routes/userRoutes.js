@@ -7,7 +7,7 @@ const {
   deleteUser,
 } = require('../controllers/userController');
 const { protect, authorize } = require('../middlewares/auth');
-const { validate, createUserSchema, updateUserSchema } = require('../middlewares/validators');
+const { validate, createUserSchema, adminUpdateUserSchema } = require('../middlewares/validators');
 
 const router = express.Router();
 
@@ -16,8 +16,8 @@ router.route('/')
   .post(protect, authorize('admin'), validate(createUserSchema), createUser);
 
 router.route('/:id')
-  .get(protect, getUser)
-  .put(protect, authorize('admin'), validate(updateUserSchema), updateUser)
+  .get(protect, authorize('admin'), getUser)
+  .put(protect, authorize('admin'), validate(adminUpdateUserSchema), updateUser)
   .delete(protect, authorize('admin'), deleteUser);
 
 module.exports = router;

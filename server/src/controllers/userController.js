@@ -64,7 +64,7 @@ exports.createUser = async (req, res, next) => {
 // @route   PUT /api/users/:id
 exports.updateUser = async (req, res, next) => {
   try {
-    const ALLOWED_UPDATES = ['name', 'phone'];
+    const ALLOWED_UPDATES = ['name', 'phone', 'role'];
     const updates = {};
 
     Object.keys(req.body).forEach((key) => {

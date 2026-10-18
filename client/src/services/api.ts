@@ -3,30 +3,59 @@ import type { Service, Barber, Appointment, BookingFormData, LoginData, Register
 import { ApiError } from '../types/index';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+const TOKEN_KEY = 'barber_app_token';
 
 // ─── Helper: request normalizado ────────────────────────────────────────────
 
-async function request<T>(endpoint: string, options?: RequestInit): Promise<T> {
-  const response = await fetch(`${API_URL}${endpoint}`, {
-    headers: { 'Content-Type': 'application/json' },
-    ...options,
-  });
-
-  const body = await response.json();
-
-  if (!response.ok) {
-    if (response.status === 401) {
-      localStorage.removeItem('barber_app_token');
-    }
-    throw new ApiError(
-      body.error || `Request failed: ${response.statusText}`,
-      response.status
-    );
-  }
-
-  return body.data as T;
+interface RequestOptions {
+  method?: string;
+  body?: unknown;
+  token?: string;
 }
 
+/** Devuelve el JSON completo de la respuesta ({ success, data, token?, ... }). */
+async function requestRaw<T>(endpoint: string, { method = 'GET', body, token }: RequestOptions = {}): Promise<T> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  const response = await fetch(`${API_URL}${endpoint}`, {
+    method,
+    headers,
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+
+  const json = await response.json().catch(() => ({}));
+
+  if (!response.ok) {
+    if (response.status === 401 && token) {
+      localStorage.removeItem(TOKEN_KEY);
+    }
+    throw new ApiError(json.error || `Request failed: ${response.statusText}`, response.status);
+  }
+
+  return json as T;
+}
+
+async function request<T>(endpoint: string, options?: RequestOptions): Promise<T> {
+  const json = await requestRaw<{ data: T }>(endpoint, options);
+  return json.data;
+}
+
+/**
+ * Los datos mock solo se usan cuando el backend NO es alcanzable (error de red).
+ * Cualquier respuesta HTTP del servidor (401, 403, 404, 500...) es un error real y se propaga.
+ */
+const isBackendDown = (error: unknown): boolean => !(error instanceof ApiError);
+
+async function withMockFallback<T>(label: string, call: () => Promise<T>, fallback: () => T): Promise<T> {
+  try {
+    return await call();
+  } catch (error) {
+    if (!isBackendDown(error)) throw error;
+    console.warn(`[API] ${label}: backend no disponible, usando datos mock`);
+    return fallback();
+  }
+}
 
 // ─── MOCK DATA (fallback cuando el backend no está disponible) ──────────────
 
@@ -110,121 +139,36 @@ const MOCK_BARBERS: Barber[] = [
 
 // ─── Servicios ──────────────────────────────────────────────────────────────
 
-export const fetchServices = async (): Promise<Service[]> => {
-  try {
-    const services = await request<Service[]>('/services');
-    return services.length > 0 ? services : MOCK_SERVICES;
-  } catch (error) {
-    console.warn('[API] fetchServices fallback to mock:', (error as Error).message);
-    return MOCK_SERVICES;
-  }
-};
+export const fetchServices = (): Promise<Service[]> =>
+  withMockFallback('fetchServices', () => request<Service[]>('/services'), () => MOCK_SERVICES);
 
 // ─── Barberos ───────────────────────────────────────────────────────────────
 
-export const fetchBarbers = async (): Promise<Barber[]> => {
-  try {
-    const barbers = await request<Barber[]>('/barbers');
-    return barbers.length > 0 ? barbers : MOCK_BARBERS;
-  } catch (error) {
-    console.warn('[API] fetchBarbers fallback to mock:', (error as Error).message);
-    return MOCK_BARBERS;
-  }
-};
+export const fetchBarbers = (): Promise<Barber[]> =>
+  withMockFallback('fetchBarbers', () => request<Barber[]>('/barbers'), () => MOCK_BARBERS);
 
 // ─── Citas ──────────────────────────────────────────────────────────────────
 
-export const createAppointment = async (data: BookingFormData): Promise<Appointment> => {
-  return request<Appointment>('/appointments', {
-    method: 'POST',
-    body: JSON.stringify(data),
-  });
-};
+export const createAppointment = (data: BookingFormData): Promise<Appointment> =>
+  request<Appointment>('/appointments', { method: 'POST', body: data });
 
 // ─── Auth ───────────────────────────────────────────────────────────────────
 
-async function authRequest<T>(endpoint: string, token: string): Promise<T> {
-  const response = await fetch(`${API_URL}${endpoint}`, {
-    headers: {
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${token}`,
-    },
-  });
+export const loginUser = (data: LoginData): Promise<AuthResponse> =>
+  requestRaw<AuthResponse>('/auth/login', { method: 'POST', body: data });
 
-  const body = await response.json();
+export const registerUser = (data: RegisterData): Promise<AuthResponse> =>
+  requestRaw<AuthResponse>('/auth/register', { method: 'POST', body: data });
 
-  if (!response.ok) {
-    throw new ApiError(
-      body.error || `Request failed: ${response.statusText}`,
-      response.status
-    );
-  }
+export const fetchCurrentUser = (token: string): Promise<User> =>
+  request<User>('/auth/me', { token });
 
-  return body as T;
-}
-
-export const loginUser = async (data: LoginData): Promise<AuthResponse> => {
-  const response = await fetch(`${API_URL}/auth/login`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(data),
-  });
-
-  const body = await response.json();
-
-  if (!response.ok) {
-    throw new ApiError(body.error || 'Login failed', response.status);
-  }
-
-  return body as AuthResponse;
-};
-
-export const registerUser = async (data: RegisterData): Promise<AuthResponse> => {
-  const response = await fetch(`${API_URL}/auth/register`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(data),
-  });
-
-  const body = await response.json();
-
-  if (!response.ok) {
-    throw new ApiError(body.error || 'Registration failed', response.status);
-  }
-
-  return body as AuthResponse;
-};
-
-export const fetchCurrentUser = async (token: string): Promise<User> => {
-  const result = await authRequest<{ success: boolean; data: User }>('/auth/me', token);
-  return result.data;
-};
-
-export const updateProfile = async (token: string, data: UpdateProfileData): Promise<User> => {
-  const response = await fetch(`${API_URL}/auth/profile`, {
-    method: 'PUT',
-    headers: {
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${token}`,
-    },
-    body: JSON.stringify(data),
-  });
-
-  const body = await response.json();
-
-  if (!response.ok) {
-    if (response.status === 401) {
-      localStorage.removeItem('barber_app_token');
-    }
-    throw new ApiError(body.error || 'Profile update failed', response.status);
-  }
-
-  return body.data as User;
-};
+export const updateProfile = (token: string, data: UpdateProfileData): Promise<User> =>
+  request<User>('/auth/profile', { method: 'PUT', body: data, token });
 
 // ─── MOCK APPOINTMENTS STORAGE ───────────────────────────────────────────────
 
-let MOCK_APPOINTMENTS: Appointment[] = [
+const MOCK_APPOINTMENTS: Appointment[] = [
   {
     _id: 'app_1',
     clientName: 'Carlos Mendoza',
@@ -267,7 +211,7 @@ let MOCK_APPOINTMENTS: Appointment[] = [
   },
 ];
 
-let MOCK_USERS: User[] = [
+const MOCK_USERS: User[] = [
   { _id: 'u_1', publicId: 'uuid-1', name: 'Administrador Principal', email: 'admin@barbershop.com', phone: '+58 412 0000000', role: 'admin' },
   { _id: 'u_2', publicId: 'uuid-2', name: 'Carlos Mendoza', email: 'carlos@example.com', phone: '+58 412 1234567', role: 'customer' },
   { _id: 'u_3', publicId: 'uuid-3', name: 'Juan Pérez', email: 'juan@example.com', phone: '+58 414 7654321', role: 'customer' },
@@ -275,240 +219,52 @@ let MOCK_USERS: User[] = [
 
 // ─── USER APPOINTMENTS ───────────────────────────────────────────────────────
 
-export const fetchMyAppointments = async (token: string): Promise<Appointment[]> => {
-  try {
-    const result = await authRequest<{ success: boolean; data: Appointment[] }>('/appointments/my', token);
-    return result.data;
-  } catch (error) {
-    console.warn('[API] fetchMyAppointments fallback to mock:', (error as Error).message);
-    return MOCK_APPOINTMENTS;
-  }
-};
+export const fetchMyAppointments = (token: string): Promise<Appointment[]> =>
+  withMockFallback('fetchMyAppointments', () => request<Appointment[]>('/appointments/my', { token }), () => MOCK_APPOINTMENTS);
 
-export const cancelMyAppointment = async (token: string, id: string): Promise<Appointment> => {
-  try {
-    const response = await fetch(`${API_URL}/appointments/${id}/cancel`, {
-      method: 'PUT',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${token}`,
-      },
-    });
-    const body = await response.json();
-    if (!response.ok) throw new ApiError(body.error || 'Cancel appointment failed', response.status);
-    return body.data as Appointment;
-  } catch (error) {
-    console.warn('[API] cancelMyAppointment fallback to mock:', (error as Error).message);
-    MOCK_APPOINTMENTS = MOCK_APPOINTMENTS.map(app => app._id === id ? { ...app, status: 'cancelled' } : app);
-    const target = MOCK_APPOINTMENTS.find(app => app._id === id);
-    if (!target) throw new ApiError('Appointment not found', 404);
-    return target;
-  }
-};
+export const cancelMyAppointment = (token: string, id: string): Promise<Appointment> =>
+  request<Appointment>(`/appointments/${id}/cancel`, { method: 'PUT', token });
 
 // ─── ADMIN APPOINTMENTS ──────────────────────────────────────────────────────
 
-export const fetchAllAppointments = async (token: string): Promise<Appointment[]> => {
-  try {
-    const result = await authRequest<{ success: boolean; data: Appointment[] }>('/appointments', token);
-    return result.data;
-  } catch (error) {
-    console.warn('[API] fetchAllAppointments fallback to mock:', (error as Error).message);
-    return MOCK_APPOINTMENTS;
-  }
-};
+export const fetchAllAppointments = (token: string): Promise<Appointment[]> =>
+  withMockFallback('fetchAllAppointments', () => request<Appointment[]>('/appointments', { token }), () => MOCK_APPOINTMENTS);
 
-export const updateAppointmentStatus = async (token: string, id: string, status: Appointment['status']): Promise<Appointment> => {
-  try {
-    const response = await fetch(`${API_URL}/appointments/${id}`, {
-      method: 'PUT',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${token}`,
-      },
-      body: JSON.stringify({ status }),
-    });
-    const body = await response.json();
-    if (!response.ok) throw new ApiError(body.error || 'Update status failed', response.status);
-    return body.data as Appointment;
-  } catch (error) {
-    console.warn('[API] updateAppointmentStatus fallback to mock:', (error as Error).message);
-    MOCK_APPOINTMENTS = MOCK_APPOINTMENTS.map(app => app._id === id ? { ...app, status } : app);
-    const target = MOCK_APPOINTMENTS.find(app => app._id === id);
-    if (!target) throw new ApiError('Appointment not found', 404);
-    return target;
-  }
-};
+export const updateAppointmentStatus = (token: string, id: string, status: Appointment['status']): Promise<Appointment> =>
+  request<Appointment>(`/appointments/${id}`, { method: 'PUT', body: { status }, token });
 
 // ─── ADMIN CATALOG CRUD (SERVICES) ─────────────────────────────────────────
 
-export const createServiceAdmin = async (token: string, data: Partial<Service>): Promise<Service> => {
-  try {
-    const response = await fetch(`${API_URL}/services`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-      body: JSON.stringify(data),
-    });
-    const body = await response.json();
-    if (!response.ok) throw new ApiError(body.error || 'Create service failed', response.status);
-    return body.data as Service;
-  } catch (error) {
-    console.warn('[API] createServiceAdmin fallback:', (error as Error).message);
-    const newService: Service = {
-      _id: `srv_${Date.now()}`,
-      name: data.name || 'Nuevo Servicio',
-      description: data.description || '',
-      price: data.price || 0,
-      duration: data.duration || 30,
-      image: data.image || 'https://images.unsplash.com/photo-1503951914875-452162b0f3f1?q=80&w=2070&auto=format&fit=crop',
-    };
-    MOCK_SERVICES.unshift(newService);
-    return newService;
-  }
-};
+export const createServiceAdmin = (token: string, data: Partial<Service>): Promise<Service> =>
+  request<Service>('/services', { method: 'POST', body: data, token });
 
-export const updateServiceAdmin = async (token: string, id: string, data: Partial<Service>): Promise<Service> => {
-  try {
-    const response = await fetch(`${API_URL}/services/${id}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-      body: JSON.stringify(data),
-    });
-    const body = await response.json();
-    if (!response.ok) throw new ApiError(body.error || 'Update service failed', response.status);
-    return body.data as Service;
-  } catch (error) {
-    console.warn('[API] updateServiceAdmin fallback:', (error as Error).message);
-    const idx = MOCK_SERVICES.findIndex(s => s._id === id);
-    if (idx !== -1) MOCK_SERVICES[idx] = { ...MOCK_SERVICES[idx], ...data };
-    return MOCK_SERVICES[idx];
-  }
-};
+export const updateServiceAdmin = (token: string, id: string, data: Partial<Service>): Promise<Service> =>
+  request<Service>(`/services/${id}`, { method: 'PUT', body: data, token });
 
 export const deleteServiceAdmin = async (token: string, id: string): Promise<void> => {
-  try {
-    const response = await fetch(`${API_URL}/services/${id}`, {
-      method: 'DELETE',
-      headers: { 'Authorization': `Bearer ${token}` },
-    });
-    if (!response.ok) {
-      const body = await response.json();
-      throw new ApiError(body.error || 'Delete service failed', response.status);
-    }
-  } catch (error) {
-    console.warn('[API] deleteServiceAdmin fallback:', (error as Error).message);
-    const idx = MOCK_SERVICES.findIndex(s => s._id === id);
-    if (idx !== -1) MOCK_SERVICES.splice(idx, 1);
-  }
+  await request<unknown>(`/services/${id}`, { method: 'DELETE', token });
 };
 
 // ─── ADMIN CATALOG CRUD (BARBERS) ──────────────────────────────────────────
 
-export const createBarberAdmin = async (token: string, data: Partial<Barber>): Promise<Barber> => {
-  try {
-    const response = await fetch(`${API_URL}/barbers`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-      body: JSON.stringify(data),
-    });
-    const body = await response.json();
-    if (!response.ok) throw new ApiError(body.error || 'Create barber failed', response.status);
-    return body.data as Barber;
-  } catch (error) {
-    console.warn('[API] createBarberAdmin fallback:', (error as Error).message);
-    const newBarber: Barber = {
-      _id: `barb_${Date.now()}`,
-      name: data.name || 'Nuevo Barbero',
-      bio: data.bio || '',
-      image: data.image || 'https://images.unsplash.com/photo-1532710093739-9470acff878f?q=80&w=2070&auto=format&fit=crop',
-      specialties: data.specialties || [],
-      isActive: data.isActive !== undefined ? data.isActive : true,
-    };
-    MOCK_BARBERS.unshift(newBarber);
-    return newBarber;
-  }
-};
+export const createBarberAdmin = (token: string, data: Partial<Barber>): Promise<Barber> =>
+  request<Barber>('/barbers', { method: 'POST', body: data, token });
 
-export const updateBarberAdmin = async (token: string, id: string, data: Partial<Barber>): Promise<Barber> => {
-  try {
-    const response = await fetch(`${API_URL}/barbers/${id}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-      body: JSON.stringify(data),
-    });
-    const body = await response.json();
-    if (!response.ok) throw new ApiError(body.error || 'Update barber failed', response.status);
-    return body.data as Barber;
-  } catch (error) {
-    console.warn('[API] updateBarberAdmin fallback:', (error as Error).message);
-    const idx = MOCK_BARBERS.findIndex(b => b._id === id);
-    if (idx !== -1) MOCK_BARBERS[idx] = { ...MOCK_BARBERS[idx], ...data };
-    return MOCK_BARBERS[idx];
-  }
-};
+export const updateBarberAdmin = (token: string, id: string, data: Partial<Barber>): Promise<Barber> =>
+  request<Barber>(`/barbers/${id}`, { method: 'PUT', body: data, token });
 
 export const deleteBarberAdmin = async (token: string, id: string): Promise<void> => {
-  try {
-    const response = await fetch(`${API_URL}/barbers/${id}`, {
-      method: 'DELETE',
-      headers: { 'Authorization': `Bearer ${token}` },
-    });
-    if (!response.ok) {
-      const body = await response.json();
-      throw new ApiError(body.error || 'Delete barber failed', response.status);
-    }
-  } catch (error) {
-    console.warn('[API] deleteBarberAdmin fallback:', (error as Error).message);
-    const idx = MOCK_BARBERS.findIndex(b => b._id === id);
-    if (idx !== -1) MOCK_BARBERS.splice(idx, 1);
-  }
+  await request<unknown>(`/barbers/${id}`, { method: 'DELETE', token });
 };
 
 // ─── ADMIN USER MANAGEMENT ─────────────────────────────────────────────────
 
-export const fetchUsersAdmin = async (token: string): Promise<User[]> => {
-  try {
-    const result = await authRequest<{ success: boolean; data: User[] }>('/users', token);
-    return result.data;
-  } catch (error) {
-    console.warn('[API] fetchUsersAdmin fallback:', (error as Error).message);
-    return MOCK_USERS;
-  }
-};
+export const fetchUsersAdmin = (token: string): Promise<User[]> =>
+  withMockFallback('fetchUsersAdmin', () => request<User[]>('/users', { token }), () => MOCK_USERS);
 
-export const updateUserAdmin = async (token: string, id: string, data: Partial<User>): Promise<User> => {
-  try {
-    const response = await fetch(`${API_URL}/users/${id}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-      body: JSON.stringify(data),
-    });
-    const body = await response.json();
-    if (!response.ok) throw new ApiError(body.error || 'Update user failed', response.status);
-    return body.data as User;
-  } catch (error) {
-    console.warn('[API] updateUserAdmin fallback:', (error as Error).message);
-    const idx = MOCK_USERS.findIndex(u => u._id === id || u.publicId === id);
-    if (idx !== -1) MOCK_USERS[idx] = { ...MOCK_USERS[idx], ...data };
-    return MOCK_USERS[idx];
-  }
-};
+export const updateUserAdmin = (token: string, id: string, data: Partial<User>): Promise<User> =>
+  request<User>(`/users/${id}`, { method: 'PUT', body: data, token });
 
 export const deleteUserAdmin = async (token: string, id: string): Promise<void> => {
-  try {
-    const response = await fetch(`${API_URL}/users/${id}`, {
-      method: 'DELETE',
-      headers: { 'Authorization': `Bearer ${token}` },
-    });
-    if (!response.ok) {
-      const body = await response.json();
-      throw new ApiError(body.error || 'Delete user failed', response.status);
-    }
-  } catch (error) {
-    console.warn('[API] deleteUserAdmin fallback:', (error as Error).message);
-    const idx = MOCK_USERS.findIndex(u => u._id === id || u.publicId === id);
-    if (idx !== -1) MOCK_USERS.splice(idx, 1);
-  }
+  await request<unknown>(`/users/${id}`, { method: 'DELETE', token });
 };
-
-

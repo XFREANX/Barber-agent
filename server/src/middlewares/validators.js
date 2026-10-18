@@ -102,6 +102,12 @@ const updateUserSchema = Joi.object({
   phone: Joi.string().trim().allow('', null).optional(),
 });
 
+const adminUpdateUserSchema = Joi.object({
+  name: Joi.string().trim().min(2).max(50).optional(),
+  phone: Joi.string().trim().allow('', null).optional(),
+  role: Joi.string().valid('customer', 'admin').optional(),
+});
+
 module.exports = {
   validate,
   registerSchema,
@@ -113,4 +119,5 @@ module.exports = {
   updateServiceSchema,
   createUserSchema,
   updateUserSchema,
+  adminUpdateUserSchema,
 };

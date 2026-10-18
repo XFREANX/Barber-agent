@@ -8,7 +8,7 @@ const notFound = (req, res, next) => {
 // Middleware centralizado de manejo de errores
 const errorHandler = (err, req, res, next) => {
   // Si el status aún es 200 (no fue seteado antes), usar 500
-  let statusCode = res.statusCode === 200 ? 500 : res.statusCode;
+  let statusCode = err.statusCode || (res.statusCode === 200 ? 500 : res.statusCode);
   let message = err.message;
 
   // Errores de validación de Mongoose
