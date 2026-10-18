@@ -71,6 +71,14 @@ export interface Appointment {
   updatedAt?: string;
 }
 
+export interface Review {
+  _id: string;
+  userName: string;
+  rating: number;
+  comment: string;
+  createdAt: string;
+}
+
 export interface BookingFormData {
   name: string;
   email: string;

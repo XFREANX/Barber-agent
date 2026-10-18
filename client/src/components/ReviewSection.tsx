@@ -1,27 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { fetchBarberReviews, createBarberReview } from '../services/api';
+import type { Review } from '../types/index';
 import './ReviewSection.css';
-
-interface Review {
-  id: string;
-  userName: string;
-  rating: number;
-  comment: string;
-  date: string;
-}
 
 interface ReviewSectionProps {
   barberId: string;
   barberName: string;
-}
-
-const MOCK_REVIEWS: Record<string, Review[]> = {};
-
-function getMockReviews(barberId: string): Review[] {
-  return MOCK_REVIEWS[barberId] ?? [
-    { id: 'r1', userName: 'Carlos M.', rating: 5, comment: 'Excelente corte, muy profesional. Volveré sin duda.', date: '2026-08-01' },
-    { id: 'r2', userName: 'Jorge P.', rating: 4, comment: 'Buen trabajo, puntual y limpio. Lo recomiendo.', date: '2026-07-22' },
-  ];
 }
 
 const StarInput: React.FC<{ value: number; onChange: (v: number) => void }> = ({ value, onChange }) => {
@@ -55,16 +40,22 @@ const StarDisplay: React.FC<{ rating: number }> = ({ rating }) => (
 );
 
 export const ReviewSection: React.FC<ReviewSectionProps> = ({ barberId, barberName }) => {
-  const { isAuthenticated, user } = useAuth();
+  const { isAuthenticated, token } = useAuth();
   const [reviews, setReviews] = useState<Review[]>([]);
   const [rating, setRating] = useState(0);
   const [comment, setComment] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => {
-    setReviews(getMockReviews(barberId));
+    let cancelled = false;
+    setReviews([]);
+    fetchBarberReviews(barberId)
+      .then(data => { if (!cancelled) setReviews(data); })
+      .catch(() => { if (!cancelled) setLoadError('No se pudieron cargar las reseñas.'); });
+    return () => { cancelled = true; };
   }, [barberId]);
 
   const avgRating = reviews.length > 0
@@ -78,22 +69,18 @@ export const ReviewSection: React.FC<ReviewSectionProps> = ({ barberId, barberNa
     setSubmitting(true);
     setSubmitError(null);
 
-    await new Promise(r => setTimeout(r, 700));
-
-    const newReview: Review = {
-      id: `local-${Date.now()}`,
-      userName: user?.name ?? 'Tú',
-      rating,
-      comment: comment.trim(),
-      date: new Date().toISOString().split('T')[0],
-    };
-
-    setReviews(prev => [newReview, ...prev]);
-    setRating(0);
-    setComment('');
-    setSubmitting(false);
-    setSubmitted(true);
-    setTimeout(() => setSubmitted(false), 3000);
+    try {
+      const created = await createBarberReview(token ?? '', barberId, { rating, comment: comment.trim() });
+      setReviews(prev => [created, ...prev]);
+      setRating(0);
+      setComment('');
+      setSubmitted(true);
+      setTimeout(() => setSubmitted(false), 3000);
+    } catch (err) {
+      setSubmitError(err instanceof Error ? err.message : 'No se pudo publicar la reseña.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -110,19 +97,20 @@ export const ReviewSection: React.FC<ReviewSectionProps> = ({ barberId, barberNa
 
       <div className="review-list">
         {reviews.map(r => (
-          <div key={r.id} className="review-card">
+          <div key={r._id} className="review-card">
             <div className="review-header">
               <div className="reviewer-avatar">{r.userName[0].toUpperCase()}</div>
               <div className="reviewer-info">
                 <span className="reviewer-name">{r.userName}</span>
-                <span className="review-date">{r.date}</span>
+                <span className="review-date">{r.createdAt.split('T')[0]}</span>
               </div>
               <StarDisplay rating={r.rating} />
             </div>
             <p className="review-comment">{r.comment}</p>
           </div>
         ))}
-        {reviews.length === 0 && (
+        {loadError && <p className="review-error">{loadError}</p>}
+        {reviews.length === 0 && !loadError && (
           <p className="no-reviews">Sé el primero en dejar una reseña para {barberName}.</p>
         )}
       </div>

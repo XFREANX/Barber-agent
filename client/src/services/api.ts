@@ -1,4 +1,4 @@
-import type { Service, Barber, Appointment, BookingFormData, LoginData, RegisterData, UpdateProfileData, AuthResponse, User } from '../types/index';
+import type { Service, Barber, Appointment, BookingFormData, LoginData, RegisterData, UpdateProfileData, AuthResponse, User, Review } from '../types/index';
 
 import { ApiError } from '../types/index';
 
@@ -159,6 +159,14 @@ export const fetchBookedSlots = (barberId: string, date: string): Promise<string
     () => request<string[]>(`/appointments/availability?barber=${encodeURIComponent(barberId)}&date=${encodeURIComponent(date)}`),
     () => [],
   );
+
+// ─── Reseñas ────────────────────────────────────────────────────────────────
+
+export const fetchBarberReviews = (barberId: string): Promise<Review[]> =>
+  withMockFallback('fetchBarberReviews', () => request<Review[]>(`/barbers/${barberId}/reviews`), () => []);
+
+export const createBarberReview = (token: string, barberId: string, data: { rating: number; comment: string }): Promise<Review> =>
+  request<Review>(`/barbers/${barberId}/reviews`, { method: 'POST', body: data, token });
 
 // ─── Auth ───────────────────────────────────────────────────────────────────
 

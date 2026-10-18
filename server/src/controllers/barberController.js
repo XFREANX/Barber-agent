@@ -1,4 +1,5 @@
 const Barber = require('../models/Barber');
+const Review = require('../models/Review');
 
 // @desc    Get all barbers
 // @route   GET /api/barbers
@@ -71,6 +72,7 @@ exports.deleteBarber = async (req, res, next) => {
     if (!barber) {
       return res.status(404).json({ success: false, error: 'Barber not found' });
     }
+    await Review.deleteMany({ barber: barber._id });
     res.status(200).json({ success: true, data: {} });
   } catch (error) {
     next(error);
