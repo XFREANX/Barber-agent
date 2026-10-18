@@ -125,3 +125,29 @@ exports.cancelAppointment = async (req, res, next) => {
   }
 };
 
+
+// @desc    Get booked time slots for a barber on a given date
+// @route   GET /api/appointments/availability?barber=<id>&date=YYYY-MM-DD
+exports.getAvailability = async (req, res, next) => {
+  try {
+    const { barber, date } = req.query;
+
+    if (typeof barber !== 'string' || !/^[0-9a-fA-F]{24}$/.test(barber)) {
+      return res.status(400).json({ success: false, error: 'Invalid Barber ID' });
+    }
+    if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date) || isNaN(new Date(date).getTime())) {
+      return res.status(400).json({ success: false, error: 'Date must be in YYYY-MM-DD format' });
+    }
+
+    // Only expose the times, never client details (this endpoint is public)
+    const booked = await Appointment.find({
+      barber,
+      date: new Date(date),
+      status: { $in: ['pending', 'confirmed'] },
+    }).select('time -_id');
+
+    res.status(200).json({ success: true, data: booked.map((a) => a.time) });
+  } catch (error) {
+    next(error);
+  }
+};

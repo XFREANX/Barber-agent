@@ -152,6 +152,14 @@ export const fetchBarbers = (): Promise<Barber[]> =>
 export const createAppointment = (data: BookingFormData): Promise<Appointment> =>
   request<Appointment>('/appointments', { method: 'POST', body: data });
 
+/** Horas (HH:MM) ya reservadas para un barbero en una fecha (YYYY-MM-DD). */
+export const fetchBookedSlots = (barberId: string, date: string): Promise<string[]> =>
+  withMockFallback(
+    'fetchBookedSlots',
+    () => request<string[]>(`/appointments/availability?barber=${encodeURIComponent(barberId)}&date=${encodeURIComponent(date)}`),
+    () => [],
+  );
+
 // ─── Auth ───────────────────────────────────────────────────────────────────
 
 export const loginUser = (data: LoginData): Promise<AuthResponse> =>

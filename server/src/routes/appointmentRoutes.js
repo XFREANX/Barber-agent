@@ -3,6 +3,7 @@ const {
   getAppointments,
   getAppointment,
   getMyAppointments,
+  getAvailability,
   createAppointment,
   updateAppointment,
   deleteAppointment,
@@ -14,6 +15,7 @@ const { validate, createAppointmentSchema } = require('../middlewares/validators
 const router = express.Router();
 
 router.get('/my', protect, getMyAppointments);
+router.get('/availability', getAvailability);
 
 router.route('/')
   .get(protect, authorize('admin'), getAppointments)

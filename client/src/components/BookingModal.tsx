@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import type { BookingInitialData, BookingFormData, Barber, Service } from '../types/index';
-import { fetchBarbers, fetchServices, createAppointment } from '../services/api';
+import { fetchBarbers, fetchServices, fetchBookedSlots, createAppointment } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { formatDate, getTodayISO, formatPrice } from '../utils/formatters';
 import CalendarPicker from './CalendarPicker';
@@ -43,6 +43,7 @@ const BookingModal: React.FC<BookingModalProps> = ({ isOpen, onClose, initialDat
   const { user } = useAuth();
   const [barbers, setBarbers] = useState<Barber[]>([]);
   const [services, setServices] = useState<Service[]>([]);
+  const [bookedSlots, setBookedSlots] = useState<string[]>([]);
   const [loadingBarbers, setLoadingBarbers] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -87,6 +88,24 @@ const BookingModal: React.FC<BookingModalProps> = ({ isOpen, onClose, initialDat
     load();
     return () => { cancelled = true; };
   }, [isOpen]);
+
+  // Reload booked slots whenever the barber or date changes
+  useEffect(() => {
+    if (!isOpen || !formData.barber || !formData.date) {
+      setBookedSlots([]);
+      return;
+    }
+    let cancelled = false;
+    fetchBookedSlots(formData.barber, formData.date)
+      .then(slots => {
+        if (cancelled) return;
+        setBookedSlots(slots);
+        // Drop a previously chosen time that is no longer available
+        setFormData(prev => (slots.includes(prev.time) ? { ...prev, time: '' } : prev));
+      })
+      .catch(() => { if (!cancelled) setBookedSlots([]); });
+    return () => { cancelled = true; };
+  }, [isOpen, formData.barber, formData.date]);
 
   const handleClose = useCallback(() => {
     setFormData(EMPTY_FORM);
@@ -303,6 +322,7 @@ const BookingModal: React.FC<BookingModalProps> = ({ isOpen, onClose, initialDat
                 <h3>Horarios Disponibles — {formatDate(formData.date)}</h3>
                 <TimeSlotPicker
                   selectedTime={formData.time}
+                  bookedSlots={bookedSlots}
                   onTimeSelect={time => updateField('time', time)}
                 />
               </div>
