@@ -37,10 +37,11 @@ class AppointmentService {
       throw err;
     }
 
-    // Validate no dates in the past
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    if (parsedDate < today) {
+    // Validate no dates in the past. Compare calendar dates in server-local time:
+    // comparing a UTC-midnight date against local midnight rejects "today" west of UTC.
+    const now = new Date();
+    const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    if (date < todayStr) {
       const err = new Error('Appointment date cannot be in the past');
       err.statusCode = 400;
       throw err;

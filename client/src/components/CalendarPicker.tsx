@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
+import { toLocalISODate } from '../utils/formatters';
 import './CalendarPicker.css';
 
 interface CalendarPickerProps {
   selectedDate: string; // YYYY-MM-DD
   onDateSelect: (date: string) => void;
   minDate?: string; // YYYY-MM-DD, defaults to today
+  isDateDisabled?: (date: string) => boolean; // e.g. closed days
 }
 
 const MONTHS_ES = [
@@ -14,17 +16,14 @@ const MONTHS_ES = [
 
 const DAYS_ES = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
 
-function toYMD(date: Date): string {
-  return date.toISOString().split('T')[0];
-}
-
 const CalendarPicker: React.FC<CalendarPickerProps> = ({
   selectedDate,
   onDateSelect,
   minDate,
+  isDateDisabled,
 }) => {
   const today = new Date();
-  const effectiveMin = minDate ?? toYMD(today);
+  const effectiveMin = minDate ?? toLocalISODate(today);
 
   const [viewYear, setViewYear] = useState(() => {
     const ref = selectedDate ? new Date(selectedDate + 'T00:00:00') : today;
@@ -50,7 +49,7 @@ const CalendarPicker: React.FC<CalendarPickerProps> = ({
 
   const handleDayClick = (day: number) => {
     const dateStr = `${viewYear}-${String(viewMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-    if (dateStr < effectiveMin) return;
+    if (dateStr < effectiveMin || isDateDisabled?.(dateStr)) return;
     onDateSelect(dateStr);
   };
 
@@ -79,15 +78,16 @@ const CalendarPicker: React.FC<CalendarPickerProps> = ({
 
           const dateStr = `${viewYear}-${String(viewMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
           const isPast = dateStr < effectiveMin;
-          const isToday = dateStr === toYMD(today);
+          const isToday = dateStr === toLocalISODate(today);
+          const isDisabled = isPast || !!isDateDisabled?.(dateStr);
           const isSelected = dateStr === selectedDate;
 
           return (
             <button
               key={day}
-              className={`cal-cell day${isPast ? ' past' : ''}${isToday ? ' today' : ''}${isSelected ? ' selected' : ''}`}
+              className={`cal-cell day${isDisabled ? ' past' : ''}${isToday ? ' today' : ''}${isSelected ? ' selected' : ''}`}
               onClick={() => handleDayClick(day)}
-              disabled={isPast}
+              disabled={isDisabled}
               aria-label={`${day} de ${MONTHS_ES[viewMonth]}`}
               aria-pressed={isSelected}
             >

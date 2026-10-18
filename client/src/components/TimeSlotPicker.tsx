@@ -21,12 +21,14 @@ interface TimeSlotPickerProps {
   selectedTime: string;
   onTimeSelect: (time: string) => void;
   bookedSlots?: string[]; // array of HH:MM strings
+  minTime?: string; // HH:MM, slots at or before this time are unavailable (e.g. now, for today)
 }
 
 const TimeSlotPicker: React.FC<TimeSlotPickerProps> = ({
   selectedTime,
   onTimeSelect,
   bookedSlots = [],
+  minTime,
 }) => {
   const morning = ALL_SLOTS.filter(s => parseInt(s.value) < 12);
   const afternoon = ALL_SLOTS.filter(s => parseInt(s.value) >= 12);
@@ -34,14 +36,16 @@ const TimeSlotPicker: React.FC<TimeSlotPickerProps> = ({
   const renderSlots = (slots: TimeSlot[]) =>
     slots.map(slot => {
       const isBooked = bookedSlots.includes(slot.value);
+      const isPast = !!minTime && slot.value <= minTime;
+      const isUnavailable = isBooked || isPast;
       const isSelected = slot.value === selectedTime;
       return (
         <button
           key={slot.value}
-          className={`time-slot${isBooked ? ' booked' : ''}${isSelected ? ' selected' : ''}`}
-          onClick={() => !isBooked && onTimeSelect(slot.value)}
-          disabled={isBooked}
-          aria-label={`${slot.label}${isBooked ? ' (ocupado)' : ''}`}
+          className={`time-slot${isUnavailable ? ' booked' : ''}${isSelected ? ' selected' : ''}`}
+          onClick={() => !isUnavailable && onTimeSelect(slot.value)}
+          disabled={isUnavailable}
+          aria-label={`${slot.label}${isBooked ? ' (ocupado)' : isPast ? ' (ya pasó)' : ''}`}
           aria-pressed={isSelected}
         >
           {slot.label}

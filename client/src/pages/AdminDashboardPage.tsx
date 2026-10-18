@@ -20,6 +20,7 @@ import { formatPrice, formatDate } from '../utils/formatters';
 import './AdminDashboardPage.css';
 
 import { useToast } from '../context/toastContext';
+import { getTodayISO } from '../utils/formatters';
 type AdminTab = 'appointments' | 'services' | 'barbers' | 'users';
 
 export const AdminDashboardPage: React.FC = () => {
@@ -74,7 +75,7 @@ export const AdminDashboardPage: React.FC = () => {
 
   // Metrics
   const stats = useMemo(() => {
-    const todayISO = new Date().toISOString().split('T')[0];
+    const todayISO = getTodayISO();
     const todayApps = appointments.filter(a => a.date && a.date.startsWith(todayISO));
     const revenue = appointments
       .filter(a => a.status === 'confirmed' || a.status === 'completed')

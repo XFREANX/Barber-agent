@@ -1,8 +1,8 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import type { BookingInitialData, BookingFormData, Barber, Service } from '../types/index';
 import { fetchBarbers, fetchServices, fetchBookedSlots, createAppointment } from '../services/api';
 import { useAuth } from '../context/AuthContext';
-import { formatDate, getTodayISO, formatPrice } from '../utils/formatters';
+import { formatDate, getTodayISO, getNowTime, isClosedDate, formatPrice } from '../utils/formatters';
 import CalendarPicker from './CalendarPicker';
 import TimeSlotPicker from './TimeSlotPicker';
 import './BookingModal.css';
@@ -116,6 +116,21 @@ const BookingModal: React.FC<BookingModalProps> = ({ isOpen, onClose, initialDat
     onClose();
   }, [onClose]);
 
+  // Escape closes the modal; the page behind it must not scroll while it is open
+  const handleCloseRef = useRef(handleClose);
+  useEffect(() => { handleCloseRef.current = handleClose; });
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => { if (e.key === 'Escape') handleCloseRef.current(); };
+    document.addEventListener('keydown', onKeyDown);
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [isOpen]);
+
   const updateField = (field: keyof BookingFormData, value: string) => {
     setFormData(prev => ({ ...prev, [field]: sanitize(value) }));
     if (submitError) setSubmitError(null);
@@ -135,11 +150,10 @@ const BookingModal: React.FC<BookingModalProps> = ({ isOpen, onClose, initialDat
   // ── Step 2 validation (date + time)
   const validateStep2 = (): string | null => {
     if (!formData.date) return 'Por favor selecciona una fecha.';
-    const selectedDate = new Date(formData.date);
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    if (selectedDate < today) return 'La fecha no puede ser en el pasado.';
+    if (formData.date < getTodayISO()) return 'La fecha no puede ser en el pasado.';
+    if (isClosedDate(formData.date)) return 'Los domingos estamos cerrados. Elige otro día.';
     if (!formData.time) return 'Por favor selecciona una hora.';
+    if (formData.date === getTodayISO() && formData.time <= getNowTime()) return 'Esa hora ya pasó. Elige otro horario.';
     return null;
   };
 
@@ -200,6 +214,7 @@ const BookingModal: React.FC<BookingModalProps> = ({ isOpen, onClose, initialDat
   if (!isOpen) return null;
 
   const today = getTodayISO();
+  const minTime = formData.date === today ? getNowTime() : undefined;
   const selectedBarber = barbers.find(b => b._id === formData.barber);
   const selectedService = services.find(s => s._id === formData.service);
   const serviceName = selectedService?.name ?? initialData?.serviceName ?? 'Servicio seleccionado';
@@ -213,7 +228,7 @@ const BookingModal: React.FC<BookingModalProps> = ({ isOpen, onClose, initialDat
           <div className="success-icon">✓</div>
           <h2 id="success-title">¡Reserva Confirmada!</h2>
           <p className="success-message">
-            Tu cita ha sido registrada. Te enviaremos una confirmación a <strong>{formData.email}</strong>.
+            Tu cita ha sido registrada y está <strong>pendiente de confirmación</strong>. Podrás consultarla con <strong>{formData.email}</strong>.
           </p>
           <div className="success-details">
             <p><strong>Fecha:</strong> {formatDate(formData.date)}</p>
@@ -270,7 +285,7 @@ const BookingModal: React.FC<BookingModalProps> = ({ isOpen, onClose, initialDat
               <div className="form-row">
                 <div className="form-group">
                   <label htmlFor="booking-email">Email</label>
-                  <input id="booking-email" type="email" placeholder="juan@ejemplo.com" required maxLength={254} value={formData.email} onChange={e => updateField('email', e.target.value)} autoComplete="email" />
+                  <input id="booking-email" type="email" placeholder="juan@ejemplo.com" required maxLength={254} value={formData.email} onChange={e => updateField('email', e.target.value)} autoComplete="email" readOnly={!!user} className={user ? 'readonly-input' : undefined} title={user ? 'Tus citas se asocian al email de tu cuenta' : undefined} />
                 </div>
                 <div className="form-group">
                   <label htmlFor="booking-phone">Teléfono</label>
@@ -314,6 +329,7 @@ const BookingModal: React.FC<BookingModalProps> = ({ isOpen, onClose, initialDat
                 selectedDate={formData.date}
                 onDateSelect={date => updateField('date', date)}
                 minDate={today}
+                isDateDisabled={isClosedDate}
               />
             </div>
 
@@ -323,6 +339,7 @@ const BookingModal: React.FC<BookingModalProps> = ({ isOpen, onClose, initialDat
                 <TimeSlotPicker
                   selectedTime={formData.time}
                   bookedSlots={bookedSlots}
+                  minTime={minTime}
                   onTimeSelect={time => updateField('time', time)}
                 />
               </div>
