@@ -195,6 +195,10 @@
   color: var(--text-muted);
   font-style: italic;
   font-size: 1.1rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
 }
 
 @media (max-width: 768px) {

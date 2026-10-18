@@ -181,14 +181,26 @@ const BarbersPage: React.FC<BarbersPageProps> = ({ onBook }) => {
                   className="review-btn"
                   onClick={() => setActiveReviewBarberId(barber._id)}
                 >
-                  ⭐ Ver u Opinión ({barber.name.split(' ')[0]})
+                  ⭐ Ver reseñas de {barber.name.split(' ')[0]}
                 </button>
               </div>
             </div>
           ))
         ) : (
           <div className="no-barbers-box">
-            <p className="no-barbers">No hay barberos que coincidan con los criterios seleccionados.</p>
+            {barbers.length === 0 ? (
+              <p className="no-barbers">Aún no hay barberos disponibles. ¡Vuelve pronto!</p>
+            ) : (
+              <>
+                <p className="no-barbers">No hay barberos que coincidan con los criterios seleccionados.</p>
+                <button
+                  className="clear-all-btn"
+                  onClick={() => { setSearch(''); setActiveOnly(false); setSelectedSpecialty('all'); }}
+                >
+                  Limpiar filtros
+                </button>
+              </>
+            )}
           </div>
         )}
       </div>

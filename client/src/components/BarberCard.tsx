@@ -1,4 +1,5 @@
 import type { Barber } from '../types/index';
+import SafeImage from './SafeImage';
 import './BarberCard.css';
 
 interface BarberProps {
@@ -10,7 +11,7 @@ const BarberCard: React.FC<BarberProps> = ({ barber, onBook }) => {
   return (
     <div className="barber-card">
       <div className="barber-image-container">
-        <img src={barber.image} alt={barber.name} className="barber-image" />
+        <SafeImage src={barber.image} alt={barber.name} className="barber-image" />
         <div className="barber-overlay">
           <button className="book-barber-btn" onClick={onBook}>
             Reservar con {barber.name.split(' ')[0]}

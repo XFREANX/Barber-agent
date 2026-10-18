@@ -1,4 +1,5 @@
 import type { Service } from '../types/index';
+import SafeImage from './SafeImage';
 import { formatPrice, formatDuration } from '../utils/formatters';
 import './ServiceCard.css';
 
@@ -11,11 +12,7 @@ const ServiceCard: React.FC<ServiceProps> = ({ service, onBook }) => {
   return (
     <div className="service-card">
       <div className="service-image-container">
-        <img 
-          src={service.image || 'https://images.unsplash.com/photo-1585747860715-2ba37e788b70?q=80&w=2074&auto=format&fit=crop'} 
-          alt={service.name} 
-          className="service-image"
-        />
+        <SafeImage src={service.image} alt={service.name} className="service-image" />
         <div className="service-price">{formatPrice(service.price)}</div>
       </div>
       <div className="service-info">
@@ -26,7 +23,7 @@ const ServiceCard: React.FC<ServiceProps> = ({ service, onBook }) => {
             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
             {formatDuration(service.duration)}
           </span>
-          <button className="book-btn" onClick={onBook}>Book Now</button>
+          <button className="book-btn" onClick={onBook}>Reservar</button>
         </div>
       </div>
     </div>

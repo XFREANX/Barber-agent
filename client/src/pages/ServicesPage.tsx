@@ -10,9 +10,9 @@ interface ServicesPageProps {
 
 const PRICE_FILTERS = [
   { label: 'Todos', min: 0, max: Infinity },
-  { label: '< $20', min: 0, max: 20 },
-  { label: '$20–$35', min: 20, max: 35 },
-  { label: '> $35', min: 35, max: Infinity },
+  { label: '< 20 €', min: 0, max: 20 },
+  { label: '20–35 €', min: 20, max: 35 },
+  { label: '> 35 €', min: 35, max: Infinity },
 ];
 
 const DURATION_FILTERS = [
@@ -133,7 +133,18 @@ const ServicesPage: React.FC<ServicesPageProps> = ({ onBook }) => {
             />
           ))
         ) : (
-          <p className="no-services">No hay servicios que coincidan con tu búsqueda.</p>
+          <div className="no-services">
+            {services.length === 0 ? (
+              <p>Aún no hay servicios disponibles. ¡Vuelve pronto!</p>
+            ) : (
+              <>
+                <p>No hay servicios que coincidan con tu búsqueda.</p>
+                <button className="clear-all-btn" onClick={() => { setSearch(''); setPriceIdx(0); setDurIdx(0); }}>
+                  Limpiar filtros
+                </button>
+              </>
+            )}
+          </div>
         )}
       </div>
     </div>
