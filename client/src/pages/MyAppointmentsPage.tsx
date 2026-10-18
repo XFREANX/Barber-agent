@@ -6,6 +6,7 @@ import type { Appointment, Service, Barber } from '../types/index';
 import { formatPrice, formatDate } from '../utils/formatters';
 import './MyAppointmentsPage.css';
 
+import { useToast } from '../context/toastContext';
 const STATUS_MAP = {
   pending: { label: 'Pendiente', class: 'pending' },
   confirmed: { label: 'Confirmada', class: 'confirmed' },
@@ -15,6 +16,7 @@ const STATUS_MAP = {
 
 export const MyAppointmentsPage: React.FC = () => {
   const { token } = useAuth();
+  const toast = useToast();
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -50,8 +52,9 @@ export const MyAppointmentsPage: React.FC = () => {
       setAppointments(prev =>
         prev.map(app => (app._id === id ? { ...app, status: 'cancelled' } : app))
       );
+      toast.success('Cita cancelada.');
     } catch (err) {
-      alert((err as Error).message || 'No se pudo cancelar la cita');
+      toast.error((err as Error).message || 'No se pudo cancelar la cita');
     } finally {
       setCancellingId(null);
     }

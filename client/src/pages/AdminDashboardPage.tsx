@@ -19,10 +19,12 @@ import type { Appointment, Service, Barber, User } from '../types/index';
 import { formatPrice, formatDate } from '../utils/formatters';
 import './AdminDashboardPage.css';
 
+import { useToast } from '../context/toastContext';
 type AdminTab = 'appointments' | 'services' | 'barbers' | 'users';
 
 export const AdminDashboardPage: React.FC = () => {
   const { token } = useAuth();
+  const toast = useToast();
   const [activeTab, setActiveTab] = useState<AdminTab>('appointments');
   const [loading, setLoading] = useState(true);
 
@@ -94,7 +96,7 @@ export const AdminDashboardPage: React.FC = () => {
       await updateAppointmentStatus(token, id, newStatus);
       setAppointments(prev => prev.map(a => a._id === id ? { ...a, status: newStatus } : a));
     } catch (err) {
-      alert((err as Error).message || 'Error al actualizar el estado');
+      toast.error((err as Error).message || 'Error al actualizar el estado');
     }
   };
 
@@ -128,7 +130,7 @@ export const AdminDashboardPage: React.FC = () => {
       }
       setServiceModal({ open: false });
     } catch (err) {
-      alert((err as Error).message || 'Error al guardar servicio');
+      toast.error((err as Error).message || 'Error al guardar servicio');
     }
   };
 
@@ -139,7 +141,7 @@ export const AdminDashboardPage: React.FC = () => {
       await deleteServiceAdmin(token, id);
       setServices(prev => prev.filter(s => s._id !== id));
     } catch (err) {
-      alert((err as Error).message || 'Error al eliminar servicio');
+      toast.error((err as Error).message || 'Error al eliminar servicio');
     }
   };
 
@@ -181,7 +183,7 @@ export const AdminDashboardPage: React.FC = () => {
       }
       setBarberModal({ open: false });
     } catch (err) {
-      alert((err as Error).message || 'Error al guardar barbero');
+      toast.error((err as Error).message || 'Error al guardar barbero');
     }
   };
 
@@ -192,7 +194,7 @@ export const AdminDashboardPage: React.FC = () => {
       await deleteBarberAdmin(token, id);
       setBarbers(prev => prev.filter(b => b._id !== id));
     } catch (err) {
-      alert((err as Error).message || 'Error al eliminar barbero');
+      toast.error((err as Error).message || 'Error al eliminar barbero');
     }
   };
 
@@ -205,7 +207,7 @@ export const AdminDashboardPage: React.FC = () => {
       const updated = await updateUserAdmin(token, user._id, { role: newRole });
       setUsers(prev => prev.map(u => u._id === user._id ? updated : u));
     } catch (err) {
-      alert((err as Error).message || 'Error al actualizar usuario');
+      toast.error((err as Error).message || 'Error al actualizar usuario');
     }
   };
 
@@ -216,7 +218,7 @@ export const AdminDashboardPage: React.FC = () => {
       await deleteUserAdmin(token, id);
       setUsers(prev => prev.filter(u => u._id !== id));
     } catch (err) {
-      alert((err as Error).message || 'Error al eliminar usuario');
+      toast.error((err as Error).message || 'Error al eliminar usuario');
     }
   };
 
