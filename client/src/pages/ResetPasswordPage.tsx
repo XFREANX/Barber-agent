@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, useParams, Link } from 'react-router-dom';
+import { resetPassword } from '../services/api';
 import './AuthPages.css';
 import './ResetPasswordPage.css';
 
@@ -16,6 +17,7 @@ function getStrength(pw: string): { score: number; label: string; color: string 
 
 function ResetPasswordPage() {
   const navigate = useNavigate();
+  const { token } = useParams<{ token: string }>();
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [showPw, setShowPw] = useState(false);
@@ -33,11 +35,15 @@ function ResetPasswordPage() {
     if (password !== confirm) { setError('Las contraseñas no coinciden.'); return; }
 
     setIsLoading(true);
-    // Simulate API call — wire up to PUT /api/auth/reset-password/:token when backend is ready
-    await new Promise(r => setTimeout(r, 1000));
-    setIsLoading(false);
-    setDone(true);
-    setTimeout(() => navigate('/login'), 2500);
+    try {
+      await resetPassword(token ?? '', password);
+      setDone(true);
+      setTimeout(() => navigate('/login'), 2500);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo actualizar la contraseña.');
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (

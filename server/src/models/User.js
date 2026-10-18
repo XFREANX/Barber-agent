@@ -34,6 +34,15 @@ const userSchema = new mongoose.Schema({
     type: String,
     trim: true,
   },
+  // SHA-256 hash of the emailed reset token (the raw token is never stored)
+  resetPasswordToken: {
+    type: String,
+    select: false,
+  },
+  resetPasswordExpires: {
+    type: Date,
+    select: false,
+  },
   role: {
     type: String,
     enum: ['customer', 'admin'],

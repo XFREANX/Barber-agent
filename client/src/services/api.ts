@@ -152,6 +152,14 @@ export const fetchBarbers = (): Promise<Barber[]> =>
 export const createAppointment = (data: BookingFormData): Promise<Appointment> =>
   request<Appointment>('/appointments', { method: 'POST', body: data });
 
+export const requestPasswordReset = async (email: string): Promise<void> => {
+  await requestRaw<unknown>('/auth/forgot-password', { method: 'POST', body: { email } });
+};
+
+export const resetPassword = async (token: string, password: string): Promise<void> => {
+  await requestRaw<unknown>(`/auth/reset-password/${encodeURIComponent(token)}`, { method: 'PUT', body: { password } });
+};
+
 /** Horas (HH:MM) ya reservadas para un barbero en una fecha (YYYY-MM-DD). */
 export const fetchBookedSlots = (barberId: string, date: string): Promise<string[]> =>
   withMockFallback(

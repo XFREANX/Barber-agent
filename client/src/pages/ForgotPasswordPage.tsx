@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { requestPasswordReset } from '../services/api';
 import './AuthPages.css';
 import './ForgotPasswordPage.css';
 
@@ -15,10 +16,14 @@ function ForgotPasswordPage() {
     if (!email.trim()) { setError('Por favor ingresa tu email.'); return; }
 
     setIsLoading(true);
-    // Simulate API call — wire up to POST /api/auth/forgot-password when backend is ready
-    await new Promise(r => setTimeout(r, 1000));
-    setIsLoading(false);
-    setSent(true);
+    try {
+      await requestPasswordReset(email.trim());
+      setSent(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo enviar el email. Intenta de nuevo.');
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (

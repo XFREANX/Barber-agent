@@ -113,6 +113,14 @@ const createReviewSchema = Joi.object({
   comment: Joi.string().trim().min(5).max(500).required(),
 });
 
+const forgotPasswordSchema = Joi.object({
+  email: Joi.string().trim().email().required(),
+});
+
+const resetPasswordSchema = Joi.object({
+  password: Joi.string().min(6).max(128).required(),
+});
+
 module.exports = {
   validate,
   registerSchema,
@@ -126,4 +134,6 @@ module.exports = {
   updateUserSchema,
   adminUpdateUserSchema,
   createReviewSchema,
+  forgotPasswordSchema,
+  resetPasswordSchema,
 };
