@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { fetchBarbers } from '../services/api';
 import type { Barber } from '../types/index';
 
@@ -29,5 +29,14 @@ export function useBarbers() {
     return () => { cancelled = true; };
   }, []);
 
-  return { barbers, loading, error };
+  /** Re-fetch without showing the loading state (e.g. after a new review is posted). */
+  const refresh = useCallback(async () => {
+    try {
+      setBarbers(await fetchBarbers());
+    } catch {
+      /* keep showing the current list */
+    }
+  }, []);
+
+  return { barbers, loading, error, refresh };
 }

@@ -10,7 +10,7 @@ interface BarbersPageProps {
 }
 
 const BarbersPage: React.FC<BarbersPageProps> = ({ onBook }) => {
-  const { barbers, loading, error } = useBarbers();
+  const { barbers, loading, error, refresh } = useBarbers();
   const [search, setSearch] = useState('');
   const [activeOnly, setActiveOnly] = useState(false);
   const [selectedSpecialty, setSelectedSpecialty] = useState<string>('all');
@@ -67,6 +67,12 @@ const BarbersPage: React.FC<BarbersPageProps> = ({ onBook }) => {
     );
   }
 
+  const activeBarbersCount = barbers.filter(b => b.isActive).length;
+  const totalReviews = barbers.reduce((sum, b) => sum + (b.reviewCount ?? 0), 0);
+  const overallRating = totalReviews > 0
+    ? barbers.reduce((sum, b) => sum + (b.rating ?? 0) * (b.reviewCount ?? 0), 0) / totalReviews
+    : null;
+
   const selectedBarberForReview = barbers.find(b => b._id === activeReviewBarberId);
 
   return (
@@ -80,19 +86,23 @@ const BarbersPage: React.FC<BarbersPageProps> = ({ onBook }) => {
         {/* Quick Highlights */}
         <div className="barbers-stats">
           <div className="stat-item">
-            <span className="stat-num">★ 4.9</span>
-            <span className="stat-desc">Valoración Media</span>
+            <span className="stat-num">{activeBarbersCount}</span>
+            <span className="stat-desc">Barbero{activeBarbersCount !== 1 ? 's' : ''} Activo{activeBarbersCount !== 1 ? 's' : ''}</span>
           </div>
-          <div className="stat-divider" />
-          <div className="stat-item">
-            <span className="stat-num">+1,500</span>
-            <span className="stat-desc">Clientes Satisfechos</span>
-          </div>
-          <div className="stat-divider" />
-          <div className="stat-item">
-            <span className="stat-num">100%</span>
-            <span className="stat-desc">Garantía de Estilo</span>
-          </div>
+          {overallRating !== null && (
+            <>
+              <div className="stat-divider" />
+              <div className="stat-item">
+                <span className="stat-num">★ {overallRating.toFixed(1)}</span>
+                <span className="stat-desc">Valoración Media</span>
+              </div>
+              <div className="stat-divider" />
+              <div className="stat-item">
+                <span className="stat-num">{totalReviews}</span>
+                <span className="stat-desc">Reseña{totalReviews !== 1 ? 's' : ''} de Clientes</span>
+              </div>
+            </>
+          )}
         </div>
       </header>
 
@@ -217,6 +227,7 @@ const BarbersPage: React.FC<BarbersPageProps> = ({ onBook }) => {
             <ReviewSection
               barberId={selectedBarberForReview._id}
               barberName={selectedBarberForReview.name}
+              onReviewCreated={refresh}
             />
           </div>
         </div>

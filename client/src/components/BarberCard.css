@@ -143,3 +143,13 @@
   }
 }
 
+
+.barber-rating {
+  margin: 0 0 0.5rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text-color);
+}
+
+.barber-rating-star { color: var(--primary-color); }
+.barber-rating-count { color: var(--text-muted); font-weight: 400; }

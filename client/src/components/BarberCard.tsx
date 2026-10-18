@@ -21,6 +21,12 @@ const BarberCard: React.FC<BarberProps> = ({ barber, onBook }) => {
 
       <div className="barber-info">
         <h3 className="barber-name">{barber.name}</h3>
+        {barber.rating != null && barber.reviewCount ? (
+          <p className="barber-rating" aria-label={`${barber.rating} de 5 estrellas, ${barber.reviewCount} reseñas`}>
+            <span className="barber-rating-star">★</span> {barber.rating.toFixed(1)}
+            <span className="barber-rating-count"> ({barber.reviewCount})</span>
+          </p>
+        ) : null}
         <p className="barber-bio">{barber.bio}</p>
         
         {barber.specialties && barber.specialties.length > 0 && (

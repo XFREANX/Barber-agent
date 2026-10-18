@@ -7,6 +7,7 @@ import './ReviewSection.css';
 interface ReviewSectionProps {
   barberId: string;
   barberName: string;
+  onReviewCreated?: () => void;
 }
 
 const StarInput: React.FC<{ value: number; onChange: (v: number) => void }> = ({ value, onChange }) => {
@@ -39,7 +40,7 @@ const StarDisplay: React.FC<{ rating: number }> = ({ rating }) => (
   </span>
 );
 
-export const ReviewSection: React.FC<ReviewSectionProps> = ({ barberId, barberName }) => {
+export const ReviewSection: React.FC<ReviewSectionProps> = ({ barberId, barberName, onReviewCreated }) => {
   const { isAuthenticated, token } = useAuth();
   const [reviews, setReviews] = useState<Review[]>([]);
   const [rating, setRating] = useState(0);
@@ -72,6 +73,7 @@ export const ReviewSection: React.FC<ReviewSectionProps> = ({ barberId, barberNa
     try {
       const created = await createBarberReview(token ?? '', barberId, { rating, comment: comment.trim() });
       setReviews(prev => [created, ...prev]);
+      onReviewCreated?.();
       setRating(0);
       setComment('');
       setSubmitted(true);

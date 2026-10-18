@@ -5,8 +5,20 @@ const Review = require('../models/Review');
 // @route   GET /api/barbers
 exports.getBarbers = async (req, res, next) => {
   try {
-    const barbers = await Barber.find().populate('specialties');
-    res.status(200).json({ success: true, count: barbers.length, data: barbers });
+    const [barbers, ratings] = await Promise.all([
+      Barber.find().populate('specialties').lean(),
+      Review.aggregate([
+        { $group: { _id: '$barber', rating: { $avg: '$rating' }, reviewCount: { $sum: 1 } } },
+      ]),
+    ]);
+
+    const ratingByBarber = new Map(ratings.map((r) => [String(r._id), r]));
+    const data = barbers.map((b) => {
+      const r = ratingByBarber.get(String(b._id));
+      return { ...b, rating: r ? Math.round(r.rating * 10) / 10 : null, reviewCount: r ? r.reviewCount : 0 };
+    });
+
+    res.status(200).json({ success: true, count: data.length, data });
   } catch (error) {
     next(error);
   }

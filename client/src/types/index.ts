@@ -16,6 +16,9 @@ export interface Barber {
   image: string;
   specialties?: (Service | string)[];
   isActive: boolean;
+  /** Average review rating (1-5), null when the barber has no reviews yet */
+  rating?: number | null;
+  reviewCount?: number;
   createdAt?: string;
   updatedAt?: string;
 }
