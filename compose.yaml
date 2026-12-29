@@ -1,0 +1,45 @@
+services:
+  server:
+    build: ./server
+    init: true
+    restart: unless-stopped
+    # MONGO_URI (Atlas), JWT_SECRET, etc. Injected at runtime, never baked into the image
+    env_file: ./server/.env
+    environment:
+      PORT: 5000
+      # "Is this date in the past?" uses server-local time; containers default to UTC
+      TZ: ${TZ:-America/Santo_Domingo}
+    ports:
+      - "127.0.0.1:5000:5000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5000/').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      start_period: 30s
+    develop:
+      watch:
+        - action: sync+restart
+          path: ./server/src
+          target: /app/src
+        - action: rebuild
+          path: ./server/package-lock.json
+
+  client:
+    build:
+      context: ./client
+      args:
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:5000/api}
+    restart: unless-stopped
+    depends_on:
+      server:
+        condition: service_healthy
+    # Port 5173 is the origin the API's CORS config already allows
+    ports:
+      - "127.0.0.1:5173:80"
+    develop:
+      watch:
+        - action: rebuild
+          path: ./client
+          ignore:
+            - node_modules/
+            - dist/

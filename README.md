@@ -47,4 +47,17 @@ barber-app/
 | Database   | MongoDB, Mongoose 9                |
 | Bundler    | Vite 8                             |
 | Security   | bcryptjs, Restricted CORS          |
+
+## 🐳 Running with Docker
+
+Requires Docker Desktop and a `server/.env` file (`MONGO_URI`, `JWT_SECRET`, `JWT_EXPIRE`, `CLIENT_URL`, `NODE_ENV`).
+The database is not containerized: the API connects to whatever `MONGO_URI` points to.
+
+```bash
+docker compose up --build -d   # start: http://localhost:5173 (API on :5000)
+docker compose watch           # update containers as you edit
+docker compose logs -f server  # API logs
+docker compose down            # stop
 ```
+
+The server uses the `America/Santo_Domingo` time zone; set `TZ` to override it.
